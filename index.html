@@ -56,12 +56,14 @@
         async function sendMessage() {
             const text = input.value.trim();
             if (text) {
+                input.value = ''; // ක්ෂණිකව clear කරනවා UX එක හොඳ වෙන්න
                 const { error } = await supabaseClient
                     .from('chat_messages')
                     .insert([{ content: text }]);
 
-                if (!error) {
-                    input.value = '';
+                if (error) {
+                    console.error('Error sending message:', error);
+                    // වැරදුනොත් විතරක් message එක ආපහු පෙන්නන්න පුළුවන් (Optional)
                 }
             }
         }
