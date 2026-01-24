@@ -1,45 +1,165 @@
 <!DOCTYPE html>
-<html>
+<html lang="si">
+
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="./styles.css">
     <link rel="icon" type="image/x-icon" href="./download.jpg">
-    <title>SER Tech chat</title>
+    <title>SER Tech Chat</title>
+    <!-- Supabase JS Library -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
-        body { font-family: sans-serif; }
-        #messages { border: 1px solid #ccc; padding: 10px; height: 200px; overflow-y: scroll; margin-bottom: 10px; }
-        #input { width: 100%; padding: 5px; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f0f2f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .chat-container {
+            width: 100%;
+            max-width: 500px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 80vh;
+        }
+
+        h1 {
+            background: #0084ff;
+            color: white;
+            margin: 0;
+            padding: 15px;
+            text-align: center;
+            font-size: 1.5rem;
+        }
+
+        #messages {
+            flex: 1;
+            padding: 15px;
+            overflow-y: scroll;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .message-item {
+            padding: 8px 12px;
+            border-radius: 8px;
+            background: #e4e6eb;
+            align-self: flex-start;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+
+        .my-message {
+            background: #0084ff;
+            color: white;
+            align-self: flex-end;
+        }
+
+        .input-area {
+            padding: 15px;
+            border-top: 1px solid #ddd;
+            display: flex;
+            gap: 10px;
+        }
+
+        #input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 20px;
+            outline: none;
+        }
+
+        #send-btn {
+            background: #0084ff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+        }
     </style>
 </head>
+
 <body>
 
-    <h1>WebSocket Chat</h1>
-    <div id="messages"></div>
-    <input type="text" id="input" placeholder="Type your message here...">
+    <div class="chat-container">
+        <h1>SER Tech Live Chat</h1>
+        <div id="messages"></div>
+        <div class="input-area">
+            <input type="text" id="input" placeholder="Type your message here..." autocomplete="off">
+            <button id="send-btn">Send</button>
+        </div>
+    </div>
 
     <script>
-        // අපේ server එකට WebSocket connection එකක් හදනවා
-        const ws = new WebSocket('ws://localhost:8080');
+        // NEW Project: SER-Tech-Chat
+        const SUPABASE_URL = 'https://eaqfctomfhicdxanldqf.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_a0omYI8SoesVPQ1LsiA0Cw_tj8dHj4i';
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
         const messagesDiv = document.getElementById('messages');
         const input = document.getElementById('input');
+        const sendBtn = document.getElementById('send-btn');
 
-        // Server එකෙන් message එකක් ආවම මොකද වෙන්න ඕන?
-        ws.onmessage = event => {
-            const messageDiv = document.createElement('div');
-            messageDiv.textContent = event.data;
-            messagesDiv.appendChild(messageDiv);
-            messagesDiv.scrollTop = messagesDiv.scrollHeight; // Auto-scroll to the bottom
-        };
+        async function loadMessages() {
+            const { data } = await supabaseClient
+                .from('chat_messages')
+                .select('*')
+                .order('created_at', { ascending: true })
+                .limit(50);
 
-        // Input එකේ message එකක් type කරලා 'Enter' ගැහුවම මොකද වෙන්න ඕන?
-        input.addEventListener('keypress', event => {
-            if (event.key === 'Enter') {
-                // message එක server එකට යවනවා
-                ws.send(input.value);
-                input.value = ''; // Input box එක clean කරනවා
+            if (data) {
+                messagesDiv.innerHTML = '';
+                data.forEach(msg => appendMessage(msg.content, false));
             }
-        });
-    </script>
+        }
 
+        function appendMessage(text, isMe) {
+            const div = document.createElement('div');
+            div.className = `message-item ${isMe ? 'my-message' : ''}`;
+            div.textContent = text;
+            messagesDiv.appendChild(div);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        async function sendMessage() {
+            const text = input.value.trim();
+            if (text) {
+                const { error } = await supabaseClient
+                    .from('chat_messages')
+                    .insert([{ content: text }]);
+
+                if (!error) {
+                    input.value = '';
+                }
+            }
+        }
+
+        // Real-time listener
+        supabaseClient
+            .channel('chat_room')
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, payload => {
+                appendMessage(payload.new.content, false);
+            })
+            .subscribe();
+
+        sendBtn.onclick = sendMessage;
+        input.onkeypress = e => { if (e.key === 'Enter') sendMessage(); };
+
+        loadMessages();
+    </script>
 </body>
-</html> 
+
+</html>
