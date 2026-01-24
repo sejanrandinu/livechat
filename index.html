@@ -4,136 +4,55 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- ඔයාගේ පරණ styles.css එක ආපහු සම්බන්ධ කරනවා -->
     <link rel="stylesheet" href="./styles.css">
     <link rel="icon" type="image/x-icon" href="./download.jpg">
     <title>SER Tech Chat</title>
     <!-- Supabase JS Library -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <style>
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: #f0f2f5;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            height: 100vh;
-            margin: 0;
-            padding: 20px;
-        }
-
-        .chat-container {
-            width: 100%;
-            max-width: 500px;
-            background: white;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            height: 80vh;
-        }
-
-        h1 {
-            background: #0084ff;
-            color: white;
-            margin: 0;
-            padding: 15px;
-            text-align: center;
-            font-size: 1.5rem;
-        }
-
-        #messages {
-            flex: 1;
-            padding: 15px;
-            overflow-y: scroll;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .message-item {
-            padding: 8px 12px;
-            border-radius: 8px;
-            background: #e4e6eb;
-            align-self: flex-start;
-            max-width: 80%;
-            word-wrap: break-word;
-        }
-
-        .my-message {
-            background: #0084ff;
-            color: white;
-            align-self: flex-end;
-        }
-
-        .input-area {
-            padding: 15px;
-            border-top: 1px solid #ddd;
-            display: flex;
-            gap: 10px;
-        }
-
-        #input {
-            flex: 1;
-            padding: 10px;
-            border: 1px solid #ccc;
-            border-radius: 20px;
-            outline: none;
-        }
-
-        #send-btn {
-            background: #0084ff;
-            color: white;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 20px;
-            cursor: pointer;
-        }
-    </style>
 </head>
 
 <body>
 
-    <div class="chat-container">
-        <h1>SER Tech Live Chat</h1>
-        <div id="messages"></div>
-        <div class="input-area">
-            <input type="text" id="input" placeholder="Type your message here..." autocomplete="off">
-            <button id="send-btn">Send</button>
-        </div>
-    </div>
+    <h1>SER Tech Live Chat</h1>
+
+    <div id="messages"></div>
+
+    <!-- Input එක ඔයා කලින් තිබුණු styles වලට ගැලපෙන්න හදනවා -->
+    <input type="text" id="input" placeholder="Type your message here..." autocomplete="off">
 
     <script>
-        // NEW Project: SER-Tech-Chat
+        // Supabase configuration
         const SUPABASE_URL = 'https://eaqfctomfhicdxanldqf.supabase.co';
         const SUPABASE_ANON_KEY = 'sb_publishable_a0omYI8SoesVPQ1LsiA0Cw_tj8dHj4i';
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
         const messagesDiv = document.getElementById('messages');
         const input = document.getElementById('input');
-        const sendBtn = document.getElementById('send-btn');
 
+        // පරණ messages ටික පූරණය කරනවා
         async function loadMessages() {
             const { data } = await supabaseClient
                 .from('chat_messages')
                 .select('*')
                 .order('created_at', { ascending: true })
-                .limit(50);
+                .limit(100);
 
             if (data) {
                 messagesDiv.innerHTML = '';
-                data.forEach(msg => appendMessage(msg.content, false));
+                data.forEach(msg => appendMessage(msg.content));
             }
         }
 
-        function appendMessage(text, isMe) {
+        // Screen එකට message එකක් එකතු කරනවා
+        function appendMessage(text) {
             const div = document.createElement('div');
-            div.className = `message-item ${isMe ? 'my-message' : ''}`;
             div.textContent = text;
             messagesDiv.appendChild(div);
             messagesDiv.scrollTop = messagesDiv.scrollHeight;
         }
 
+        // Message එකක් යවනවා
         async function sendMessage() {
             const text = input.value.trim();
             if (text) {
@@ -147,17 +66,18 @@
             }
         }
 
-        // Real-time listener
+        // Real-time අහන් ඉන්නවා
         supabaseClient
             .channel('chat_room')
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, payload => {
-                appendMessage(payload.new.content, false);
+                appendMessage(payload.new.content);
             })
             .subscribe();
 
-        sendBtn.onclick = sendMessage;
+        // Enter ගැහුවම message එක යවනවා
         input.onkeypress = e => { if (e.key === 'Enter') sendMessage(); };
 
+        // ආරම්භය
         loadMessages();
     </script>
 </body>
