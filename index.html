@@ -4,33 +4,61 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- ඔයාගේ පරණ styles.css එක ආපහු සම්බන්ධ කරනවා -->
     <link rel="stylesheet" href="./styles.css">
     <link rel="icon" type="image/x-icon" href="./download.jpg">
     <title>SER Tech Chat</title>
     <!-- Supabase JS Library -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        /* Button එකට පොඩි අමතර style එකක් මෙතන දානවා */
+        .header-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: min(720px, 100%);
+            margin-bottom: 10px;
+        }
+
+        #clear-btn {
+            background: rgba(255, 100, 100, 0.1);
+            border: 1px solid rgba(255, 100, 100, 0.3);
+            color: #ff6b6b;
+            padding: 8px 16px;
+            border-radius: 12px;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        #clear-btn:hover {
+            background: rgba(255, 100, 100, 0.2);
+            border-color: rgba(255, 100, 100, 0.5);
+            transform: translateY(-1px);
+        }
+    </style>
 </head>
 
 <body>
 
-    <h1>SER Tech Live Chat</h1>
+    <div class="header-container">
+        <h1>SER Tech Live Chat</h1>
+        <button id="clear-btn">Clear Chat</button>
+    </div>
 
     <div id="messages"></div>
 
-    <!-- Input එක ඔයා කලින් තිබුණු styles වලට ගැලපෙන්න හදනවා -->
     <input type="text" id="input" placeholder="Type your message here..." autocomplete="off">
 
     <script>
-        // Supabase configuration
         const SUPABASE_URL = 'https://eaqfctomfhicdxanldqf.supabase.co';
         const SUPABASE_ANON_KEY = 'sb_publishable_a0omYI8SoesVPQ1LsiA0Cw_tj8dHj4i';
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
         const messagesDiv = document.getElementById('messages');
         const input = document.getElementById('input');
+        const clearBtn = document.getElementById('clear-btn');
 
-        // පරණ messages ටික පූරණය කරනවා
         async function loadMessages() {
             const { data } = await supabaseClient
                 .from('chat_messages')
@@ -38,13 +66,12 @@
                 .order('created_at', { ascending: true })
                 .limit(100);
 
+            messagesDiv.innerHTML = '';
             if (data) {
-                messagesDiv.innerHTML = '';
                 data.forEach(msg => appendMessage(msg.content));
             }
         }
 
-        // Screen එකට message එකක් එකතු කරනවා
         function appendMessage(text) {
             const div = document.createElement('div');
             div.textContent = text;
@@ -52,34 +79,42 @@
             messagesDiv.scrollTop = messagesDiv.scrollHeight;
         }
 
-        // Message එකක් යවනවා
         async function sendMessage() {
             const text = input.value.trim();
             if (text) {
-                input.value = ''; // ක්ෂණිකව clear කරනවා UX එක හොඳ වෙන්න
+                input.value = '';
+                await supabaseClient.from('chat_messages').insert([{ content: text }]);
+            }
+        }
+
+        // Chat එක සම්පූර්ණයෙන්ම clear කරන function එක
+        async function clearChat() {
+            if (confirm('ඔයාට විශ්වාසද මේ chat එකේ ඔක්කොම මැකෙන්න ඕන කියලා?')) {
                 const { error } = await supabaseClient
                     .from('chat_messages')
-                    .insert([{ content: text }]);
+                    .delete()
+                    .neq('id', 0); // ඔක්කොම delete කරන්න
 
-                if (error) {
-                    console.error('Error sending message:', error);
-                    // වැරදුනොත් විතරක් message එක ආපහු පෙන්නන්න පුළුවන් (Optional)
+                if (!error) {
+                    messagesDiv.innerHTML = ''; // Local එකත් clear කරනවා
                 }
             }
         }
 
-        // Real-time අහන් ඉන්නවා
+        // Real-time listener
         supabaseClient
             .channel('chat_room')
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, payload => {
                 appendMessage(payload.new.content);
             })
+            .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' }, () => {
+                messagesDiv.innerHTML = ''; // කවුරුහරි මකපු ගමන් අනිත් හැමෝගෙම මැකෙනවා
+            })
             .subscribe();
 
-        // Enter ගැහුවම message එක යවනවා
         input.onkeypress = e => { if (e.key === 'Enter') sendMessage(); };
+        clearBtn.onclick = clearChat;
 
-        // ආරම්භය
         loadMessages();
     </script>
 </body>
